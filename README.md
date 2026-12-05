@@ -4,7 +4,7 @@ Uma página local que mostra **todos os seus jogos de várias lojas num lugar s�
 
 Não é um launcher: ele só lista o que você tem. O destaque é **agrupar o mesmo jogo comprado em lojas diferentes**, para você ver o que está repetido e onde.
 
-Tudo roda na sua máquina. Seus dados ficam em uma pasta local e nada é enviado para servidor nenhum (além das chamadas às próprias lojas).
+Tudo roda na sua máquina. Seus dados ficam em uma pasta local e nada é enviado para servidor nenhum (além das chamadas às próprias lojas e, só quando você clica, ao HowLongToBeat).
 
 ## Funcionalidades
 
@@ -15,11 +15,13 @@ Tudo roda na sua máquina. Seus dados ficam em uma pasta local e nada é enviado
 - Marcar **status** (um jogo pode ter vários ao mesmo tempo): Jogando, Jogado, Para jogar, Para jogar novamente, Abandonado, Multiplayer/Co-op, Sem fim e Não jogado
 - Dar uma **nota de 0,5 a 5 estrelas**, escrever **anotações ou um review** e registrar a **data de início e de fim** de cada jogo
 - Ver e editar a **desenvolvedora**, o **ano de lançamento** e as **horas jogadas** de cada jogo
+- Buscar **quanto tempo leva para zerar** um jogo, no site HowLongToBeat, só quando você clica no botão
 - **Adicionar jogos manualmente** pela interface, sem editar os arquivos na mão
 - **Trocar a capa** de qualquer jogo por um link ou por uma imagem do seu computador
 - Criar **tags** com os nomes que quiser e filtrar por elas
 - **Ocultar** jogos que você não quer ver, ou **Remover** de vez os que você adicionou à mão
 - **Separar** jogos que foram agrupados por engano
+- **Adicionar e editar** status e plataformas, **renomear tags** e **esconder** as seções de filtros
 - **Exportar e importar** a sua organização, inteira ou só uma parte, para passar para outro computador ou atualizar um deles
 
 ## Requisitos
@@ -194,7 +196,7 @@ Outras opções:
 
 O app foi feito para falar com as lojas o mínimo possível, e para você enxergar cada chamada.
 
-**Quando acontecem.** Só durante o `gamelibrary sync` e os comandos de login (`gog-login`, `epic-login`). Abrir a página (`serve`), buscar, filtrar, marcar status, escrever notas, adicionar jogos à mão e trocar capas são operações locais e **não fazem nenhuma chamada**. Isso é imposto no código (todo pedido passa por `gamelibrary/net.py`, que recusa chamadas fora do sync).
+**Quando acontecem.** Só durante o `gamelibrary sync`, nos comandos de login (`gog-login`, `epic-login`) e quando você clica em **Buscar tempo para zerar** em um jogo (veja [Tempo para zerar](#tempo-para-zerar-howlongtobeat)). Abrir a página (`serve`), buscar, filtrar, marcar status, escrever notas, adicionar jogos à mão e trocar capas são operações locais e **não fazem nenhuma chamada**. Isso é imposto no código (todo pedido passa por `gamelibrary/net.py`, que recusa chamadas fora desses momentos).
 
 **O que aparece no terminal.** Cada chamada gera uma linha com a loja, o endereço, o resultado e quanto do limite foi usado:
 
@@ -215,7 +217,7 @@ O app foi feito para falar com as lojas o mínimo possível, e para você enxerg
 
 **Limites de segurança**
 
-- Há um teto de segurança de chamadas por loja em cada sync: Steam 20, GOG 20, Epic 2000. Ele existe para barrar um erro que ficasse em laço, não para limitar o uso normal. Ao chegar no teto, o app para **antes** de enviar a próxima e avisa.
+- Há um teto de segurança de chamadas por loja em cada sync: Steam 20, GOG 20, Epic 2000. Cada busca no HowLongToBeat tem o teto de 20 (uma busca normal gasta de 2 a 5). Ele existe para barrar um erro que ficasse em laço, não para limitar o uso normal. Ao chegar no teto, o app para **antes** de enviar a próxima e avisa.
 - Os pedidos têm um intervalo mínimo de 0,3 s entre eles, sem rajadas.
 - Para mudar o teto: `GAMELIBRARY_MAX_REQUESTS=10 gamelibrary sync`.
 - **Epic na primeira vez:** o Legendary busca os metadados de cada jogo que ainda não tem em cache, centenas de chamadas. Sozinho ele as dispararia de uma vez, em 16 threads; aqui elas saem espaçadas (0,3 s entre cada uma) e a primeira sincronização termina numa execução só, em alguns minutos. Depois disso os syncs seguintes são curtos.
@@ -241,6 +243,24 @@ No painel de cada jogo há três campos que você pode editar:
 - **Desenvolvedora.** A Steam e a Epic informam sozinhas. Para a GOG e os jogos manuais o campo começa vazio e você digita. O que você digita vale sempre mais que o automático; para voltar ao automático, apague o texto. A busca da página também procura pela desenvolvedora.
 - **Lançamento (ano).** Aparece ao lado da desenvolvedora, só no painel do jogo. A **GOG** informa o ano na própria lista da biblioteca, e a **Steam** na mesma chamada da desenvolvedora e das capas, então nenhuma das duas gasta chamada extra. Se o jogo está em mais de uma loja, vale o ano **mais antigo**, porque as reedições são sempre mais novas. A **Epic** não informa o lançamento (as datas que ela guarda são de quando o jogo entrou na loja, e erram por anos), então para jogos só da Epic, jogos manuais e de consoles você digita. Como nos outros campos, o que você digita vale mais que o automático; apague para voltar ao automático.
 - **Horas jogadas.** Mostra o total automático. Se você digitar um valor, ele **substitui** o total. Apagar o campo volta ao automático. Zero é um valor válido.
+
+### Tempo para zerar (HowLongToBeat)
+
+No painel de cada jogo há o botão **⏱ Buscar tempo para zerar (HowLongToBeat)**. Ele procura o jogo no site [HowLongToBeat](https://howlongtobeat.com) e guarda os três tempos médios que a comunidade informa:
+
+- **História:** só a campanha principal;
+- **+ Extras:** a campanha com as missões extras;
+- **100%:** fazer tudo.
+
+Como funciona:
+
+- **Só quando você clica.** Nada é buscado sozinho, nem no sync. O tempo fica guardado no seu banco, então você não precisa buscar de novo, e ele entra no arquivo de **exportação** e volta na importação.
+- **Quando o nome bate, salva na hora.** Se o jogo achado tem o mesmo nome (ignorando coisas como "Deluxe Edition" ou "™") e nenhum outro tem, o tempo é salvo sem perguntar.
+- **Quando há dúvida, você escolhe.** Se aparecem vários jogos parecidos (dois jogos com o mesmo nome, um nome diferente, expansões), o app lista as opções com o ano e os tempos, e só salva quando você clica em **Usar este**. Se nada aparece, dá para digitar outro nome na caixa e buscar de novo.
+- **Buscar de novo** sempre mostra a lista para você escolher, sem trocar o que já estava salvo. **Remover** apaga o tempo guardado daquele jogo.
+- **Alguns jogos não têm tempo.** Jogos só multiplayer, por exemplo, muitas vezes não têm tempo informado. O app guarda o jogo escolhido e avisa "sem tempos informados". O nome do jogo é um link para a página dele no site.
+
+**Cuidados.** O HowLongToBeat **não tem API oficial**. O app faz o que a própria página faz (descobre onde fica a busca, pede um código temporário e pesquisa), então isso pode **parar de funcionar sem aviso** se o site mudar. Quando falhar, o app mostra uma mensagem e o resto continua normal. O uso é pessoal e pequeno (2 a 5 chamadas por busca, com intervalo entre elas), mas os termos do site não incentivam acesso automático, então use com moderação. Cada chamada aparece no terminal, como no sync.
 
 ### Capas
 
@@ -294,6 +314,37 @@ Como a comparação é só pelo título, às vezes dois jogos diferentes são ag
 
 Tags, status, nota, anotações e ocultação ficam ligados ao grupo. Um card criado ao separar começa sem eles.
 
+## Status, plataformas e tags
+
+Na barra de filtros, cada seção (**Tenho em**, **Status** e **Tags**) tem estes controles (além do seletor de modo, explicado mais abaixo):
+
+- **▾ (a seta ao lado do nome):** esconde ou mostra a seção, para deixar a barra mais curta. Uma seção escondida com filtros ligados avisa "2 filtros ativos", e os filtros continuam valendo. O programa lembra quais seções você deixou fechadas.
+- **+ (só em Tenho em e Status):** cria um status ou uma plataforma nova. Você escolhe o nome e uma entre 10 cores. Um status novo aparece no painel de todos os jogos e nos filtros. Uma plataforma nova aparece nos filtros (mesmo sem jogos ainda) e na lista de "Adicionar jogo".
+- **✎:** liga o modo de edição. Com ele ligado, clicar em um item **abre a edição** em vez de aplicar o filtro. Clique no ✎ de novo para voltar ao normal.
+
+**Como combinar os filtros.** No começo de cada seção há um seletor com três modos. Ele diz o que acontece quando você marca mais de uma opção **naquela seção**:
+
+| Modo                 | O que mostra                                              | Exemplo                                                                                                      |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Todas** (o padrão) | só os jogos que têm **todas** as opções marcadas          | Steam + Switch: os jogos que você tem nas duas                                                               |
+| **Qualquer uma**     | os jogos que têm **pelo menos uma** das marcadas          | Steam + Switch: tudo o que você tem em uma ou na outra. Jogado + Para jogar novamente: os dois grupos juntos |
+| **Excluir**          | **esconde** os jogos que tenham qualquer uma das marcadas | marcar Steam: todos os jogos, menos os da Steam                                                              |
+
+- Cada seção tem o seu modo, e as seções se combinam entre si (sempre "e"). Por exemplo: Tenho em em **Qualquer uma** com Steam e GOG, mais Status em **Excluir** com Abandonado, mostra os jogos da Steam ou da GOG que não foram abandonados.
+- No modo **Excluir**, as opções marcadas ficam em vermelho e riscadas, para lembrar que estão sendo removidas. Uma seção fechada avisa, por exemplo, "2 excluídos".
+- "Sem status" funciona nos três modos. Em **Todas** ele não se mistura com outros status (marcar outro troca a escolha); em **Qualquer uma** e **Excluir** pode ser marcado junto.
+- Sem nenhuma opção marcada, o modo não muda nada. O programa lembra o modo de cada seção, mas não as opções marcadas.
+
+**Status e plataformas.** Dá para trocar o nome e a cor de qualquer um, inclusive dos que já vêm com o programa. Os que vêm com o programa nunca somem: o botão **Restaurar padrão** devolve o nome e a cor originais.
+
+- Um status criado por você só pode ser **excluído** se nenhum jogo o estiver usando (o programa avisa quantos usam). Trocar o nome de um status não tira ele dos jogos que já o tinham.
+- Em uma plataforma, **Remover nome e cor** só tira o visual: os jogos dela continuam, com a cor cinza simples. Uma plataforma sua sem nenhum jogo pode ser **excluída**.
+- Os nomes não podem se repetir (nem com letras maiúsculas diferentes) e têm até 30 caracteres.
+
+**Tags.** No modo de edição, clicar em uma tag deixa **renomeá-la** em todos os jogos de uma vez. Se o novo nome já existir (mesmo escrito de outro jeito), o programa pergunta antes e junta as duas numa só, com a grafia que você digitou. As tags continuam sendo criadas no painel de cada jogo.
+
+Os status e as plataformas que você criou ou renomeou vão no arquivo de **exportação** e voltam na importação.
+
 ## Exportar e importar
 
 Os botões **Exportar** e **Importar**, no topo da página, servem para levar a sua organização de um computador para outro (uma vez, ao configurar um computador novo) ou para atualizar uma parte depois (por exemplo, só os jogos da Steam, ou só os "Para jogar").
@@ -343,7 +394,7 @@ python -m unittest discover tests -v     # o servidor, os dados, as importaçõe
 cd tests/ui && npm install && npm test   # a página de verdade conversando com o servidor de verdade (precisa do Node)
 ```
 
-Os testes usam bancos e pastas temporários e nenhuma chamada à internet.
+Os testes usam bancos e pastas temporários e nenhuma chamada à internet (o HowLongToBeat é imitado por um servidor falso).
 
 ## Onde ficam seus dados
 

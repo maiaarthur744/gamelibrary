@@ -16,6 +16,9 @@ const posts = [];
   const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/',
     beforeParse(w) {
       w.fetch = async (url, opt) => {
+        if (url === '/api/config') return { ok: true, json: async () => ({
+          statuses: ['playing', 'played', 'backlog', 'replay', 'dropped', 'multiplayer', 'endless', 'unplayed'].map(k => ({ key: k, label: k, color: null, builtin: true, default_label: k })),
+          platforms: ['steam', 'gog', 'epic', 'battlenet', 'amazon'].map(k => ({ key: k, label: k, color: null, builtin: true, default_label: k })) }) };
         if (opt && opt.method === 'POST') {
           const body = JSON.parse(opt.body); posts.push([url, body]);
           if (url === '/api/release-year') {

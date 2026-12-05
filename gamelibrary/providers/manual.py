@@ -7,8 +7,7 @@ from ..models import Game
 from ..store import DATA_DIR
 
 MANUAL_PATH = DATA_DIR / "manual.json"
-# Spellings people naturally type, mapped to the names the interface already knows.
-ALIASES = {"battle.net": "battlenet", "battle net": "battlenet", "amazon games": "amazon", "amazon prime gaming": "amazon"}
+ALIASES = store.PLATFORM_ALIASES  # spellings people naturally type, mapped to the names the interface knows
 
 
 def load_entries() -> list[dict]:

@@ -2,6 +2,6 @@
   "name": "gamelibrary-ui-tests",
   "private": true,
   "description": "Browser-side tests: the real page in jsdom, talking to the real server",
-  "scripts": { "test": "node transfer.e2e.js && node year.test.js" },
+  "scripts": { "test": "node transfer.e2e.js && node definitions.e2e.js && node layout.test.js && node filters.test.js && node hltb.e2e.js && node year.test.js" },
   "devDependencies": { "jsdom": "^24.0.0" }
 }

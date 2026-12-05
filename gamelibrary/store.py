@@ -1,6 +1,8 @@
 import os
+import re
 import sqlite3
 import time
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -34,6 +36,16 @@ CREATE TABLE IF NOT EXISTS tags (
     tag TEXT NOT NULL,
     PRIMARY KEY (key, tag)
 );
+CREATE TABLE IF NOT EXISTS status_defs (
+    key   TEXT PRIMARY KEY,  -- a new status, or a built-in one whose name/color the user changed
+    label TEXT NOT NULL,
+    color TEXT               -- #rrggbb, or NULL for a built-in's own color
+);
+CREATE TABLE IF NOT EXISTS platform_defs (
+    key   TEXT PRIMARY KEY,  -- the platform key games carry (lowercase); only looks and the add-game list live here
+    label TEXT NOT NULL,
+    color TEXT
+);
 CREATE TABLE IF NOT EXISTS game_status (
     key    TEXT NOT NULL,  -- grouping key; a game can have several statuses
     status TEXT NOT NULL,
@@ -54,6 +66,15 @@ CREATE TABLE IF NOT EXISTS release_years (
 CREATE TABLE IF NOT EXISTS playtimes (
     key     TEXT PRIMARY KEY,  -- grouping key
     minutes INTEGER NOT NULL CHECK (minutes >= 0)
+);
+CREATE TABLE IF NOT EXISTS howlongtobeat (
+    key           TEXT PRIMARY KEY,  -- grouping key
+    hltb_id       INTEGER NOT NULL,  -- the game's id on HowLongToBeat
+    name          TEXT NOT NULL,     -- how HowLongToBeat calls it (may differ from our title)
+    main_minutes  INTEGER CHECK (main_minutes  IS NULL OR main_minutes  > 0),  -- story only
+    extra_minutes INTEGER CHECK (extra_minutes IS NULL OR extra_minutes > 0),  -- story + extras
+    full_minutes  INTEGER CHECK (full_minutes  IS NULL OR full_minutes  > 0),  -- completionist
+    checked       TEXT NOT NULL      -- ISO date of the lookup
 );
 CREATE TABLE IF NOT EXISTS notes (
     key  TEXT PRIMARY KEY,  -- grouping key
@@ -148,20 +169,183 @@ def set_hidden(conn: sqlite3.Connection, key: str, title: str, hidden: bool) -> 
             conn.execute("DELETE FROM hidden WHERE key = ?", (key,))
 
 
-STATUSES = ("playing", "played", "backlog", "replay", "dropped", "multiplayer", "endless", "unplayed")
+BUILTIN_STATUS_LABELS = {
+    "playing": "Jogando", "played": "Jogado", "backlog": "Para jogar", "replay": "Para jogar novamente",
+    "dropped": "Abandonado", "multiplayer": "Multiplayer/Co-op", "endless": "Sem fim", "unplayed": "Não jogado",
+}
+STATUSES = tuple(BUILTIN_STATUS_LABELS)  # the built-in ones; users can add more (status_catalog)
+BUILTIN_PLATFORM_LABELS = {"steam": "Steam", "gog": "GOG", "epic": "Epic", "battlenet": "Battle.net", "amazon": "Amazon Games"}
+# Spellings people naturally type, mapped to the platform keys the interface already knows.
+PLATFORM_ALIASES = {"battle.net": "battlenet", "battle net": "battlenet", "amazon games": "amazon", "amazon prime gaming": "amazon"}
+RESERVED_STATUS_KEYS = {"none"}  # "Sem status" in the filter
+DEFAULT_COLOR = "#64748b"
+MAX_LABEL = 30
+MAX_CUSTOM_STATUSES = 30
+MAX_PLATFORM_DEFS = 60
+
+
+def platform_key(label: str) -> str:
+    """The key games carry for a platform typed as `label`: lowercase, single spaces, known aliases mapped."""
+    key = " ".join(str(label).lower().split())[:30]
+    return PLATFORM_ALIASES.get(key, key)
+
+
+def clean_label(value) -> str:
+    if not isinstance(value, str):
+        raise TypeError("label must be a string")
+    label = " ".join(value.split())
+    if not label:
+        raise ValueError("Digite um nome.")
+    if len(label) > MAX_LABEL:
+        raise ValueError(f"O nome pode ter no máximo {MAX_LABEL} caracteres.")
+    return label
+
+
+def clean_color(value) -> str | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise ValueError("Cor inválida.")
+    return value.lower()
+
+
+def _defs(conn: sqlite3.Connection, table: str) -> dict[str, tuple[str, str | None]]:
+    return {r["key"]: (r["label"], r["color"]) for r in conn.execute(f"SELECT key, label, color FROM {table} ORDER BY rowid")}
+
+
+def status_catalog(conn: sqlite3.Connection) -> list[dict]:
+    """Every status in display order: the built-in ones (with the user's changes), then the user's own."""
+    defs = _defs(conn, "status_defs")
+    out = [{"key": k, "label": defs.get(k, (d, None))[0], "color": defs.get(k, (d, None))[1], "builtin": True, "default_label": d}
+           for k, d in BUILTIN_STATUS_LABELS.items()]
+    out += [{"key": k, "label": label, "color": color, "builtin": False} for k, (label, color) in defs.items() if k not in BUILTIN_STATUS_LABELS]
+    return out
+
+
+def status_keys(conn: sqlite3.Connection) -> list[str]:
+    return [s["key"] for s in status_catalog(conn)]
+
+
+def platform_catalog(conn: sqlite3.Connection) -> list[dict]:
+    """The built-in platforms (with the user's changes), then the ones the user defined."""
+    defs = _defs(conn, "platform_defs")
+    out = [{"key": k, "label": defs.get(k, (d, None))[0], "color": defs.get(k, (d, None))[1], "builtin": True, "default_label": d}
+           for k, d in BUILTIN_PLATFORM_LABELS.items()]
+    out += [{"key": k, "label": label, "color": color, "builtin": False} for k, (label, color) in defs.items() if k not in BUILTIN_PLATFORM_LABELS]
+    return out
+
+
+def _slug(label: str, taken: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode().lower()).strip("-")[:20] or "novo"
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}-{n}", n + 1
+    return key
+
+
+def _write_def(conn: sqlite3.Connection, table: str, key: str, label: str, color: str | None, default_label: str | None) -> None:
+    with conn:
+        if default_label is not None and label == default_label and color is None:
+            conn.execute(f"DELETE FROM {table} WHERE key = ?", (key,))  # nothing left to remember about it
+        else:  # an upsert keeps the row's place in the list
+            conn.execute(f"INSERT INTO {table} (key, label, color) VALUES (?, ?, ?) "
+                         "ON CONFLICT(key) DO UPDATE SET label = excluded.label, color = excluded.color", (key, label, color))
+
+
+def save_status_def(conn: sqlite3.Connection, key: str | None, label, color) -> str:
+    """Create a status (key None) or change the name/color of one. Returns its key."""
+    label, color = clean_label(label), clean_color(color)
+    catalog = status_catalog(conn)
+    if label.lower() in {s["label"].lower() for s in catalog if s["key"] != key}:
+        raise ValueError(f"Já existe um status chamado “{label}”.")
+    if key is None:
+        if sum(1 for s in catalog if not s["builtin"]) >= MAX_CUSTOM_STATUSES:
+            raise ValueError("Você chegou ao limite de status próprios.")
+        key = _slug(label, {s["key"] for s in catalog} | RESERVED_STATUS_KEYS)
+        color = color or DEFAULT_COLOR
+    else:
+        current = next((s for s in catalog if s["key"] == key), None)
+        if current is None:
+            raise ValueError("Status não encontrado.")
+        if not current["builtin"] and color is None:
+            color = current["color"]  # a status of your own always has a color
+    _write_def(conn, "status_defs", key, label, color, BUILTIN_STATUS_LABELS.get(key))
+    return key
+
+
+def delete_status_def(conn: sqlite3.Connection, key: str) -> None:
+    """A built-in status goes back to its default look. One of your own can only go if no game uses it."""
+    if key in BUILTIN_STATUS_LABELS:
+        with conn:
+            conn.execute("DELETE FROM status_defs WHERE key = ?", (key,))
+        return
+    if not conn.execute("SELECT 1 FROM status_defs WHERE key = ?", (key,)).fetchone():
+        raise ValueError("Status não encontrado.")
+    used = conn.execute("SELECT COUNT(*) FROM game_status WHERE status = ?", (key,)).fetchone()[0]
+    if used:
+        raise ValueError(f"Este status está em {used} jogo(s). Tire-o desses jogos antes de excluir.")
+    with conn:
+        conn.execute("DELETE FROM status_defs WHERE key = ?", (key,))
+
+
+def save_platform_def(conn: sqlite3.Connection, key: str | None, label, color) -> str:
+    """Create a platform (key None) or change how one looks. A platform's key never changes."""
+    label, color = clean_label(label), clean_color(color)
+    catalog = platform_catalog(conn)
+    if label.lower() in {p["label"].lower() for p in catalog if p["key"] != key}:
+        raise ValueError(f"Já existe uma plataforma chamada “{label}”.")
+    if key is None:
+        key = platform_key(label)
+        if not key or key in {p["key"] for p in catalog}:
+            raise ValueError(f"Já existe uma plataforma chamada “{label}”.")
+        if len(catalog) - len(BUILTIN_PLATFORM_LABELS) >= MAX_PLATFORM_DEFS:
+            raise ValueError("Você chegou ao limite de plataformas próprias.")
+        color = color or DEFAULT_COLOR
+    else:
+        if not isinstance(key, str):
+            raise TypeError("key must be a string")
+        known = key in {p["key"] for p in catalog} or conn.execute("SELECT 1 FROM games WHERE platform = ?", (key,)).fetchone()
+        if not known:
+            raise ValueError("Plataforma não encontrada.")
+    _write_def(conn, "platform_defs", key, label, color, BUILTIN_PLATFORM_LABELS.get(key))
+    return key
+
+
+def delete_platform_def(conn: sqlite3.Connection, key: str) -> None:
+    """Forget the name and color you gave a platform (games keep it, with the plain look)."""
+    with conn:
+        conn.execute("DELETE FROM platform_defs WHERE key = ?", (key,))
+
+
+def rename_tag(conn: sqlite3.Connection, old: str, new: str) -> dict:
+    """Rename a tag on every game. If another tag already has that name (any capitals), they become one."""
+    new = " ".join(str(new).split())[:40]
+    if not new:
+        raise ValueError("Digite um nome para a tag.")
+    if not conn.execute("SELECT 1 FROM tags WHERE tag = ?", (old,)).fetchone():
+        raise ValueError("Essa tag não existe mais.")
+    merged = bool(conn.execute("SELECT 1 FROM tags WHERE lower(tag) = lower(?) AND tag != ?", (new, old)).fetchone())
+    with conn:
+        keys = [r[0] for r in conn.execute("SELECT DISTINCT key FROM tags WHERE tag = ? OR lower(tag) = lower(?)", (old, new))]
+        for key in keys:
+            conn.execute("DELETE FROM tags WHERE key = ? AND (tag = ? OR lower(tag) = lower(?))", (key, old, new))
+            conn.execute("INSERT INTO tags (key, tag) VALUES (?, ?)", (key, new))
+    return {"games": len(keys), "merged": merged}
 
 
 def all_status(conn: sqlite3.Connection) -> dict[str, list[str]]:
     found: dict[str, set[str]] = {}
     for r in conn.execute("SELECT key, status FROM game_status"):
         found.setdefault(r["key"], set()).add(r["status"])
-    return {key: [s for s in STATUSES if s in have] for key, have in found.items()}
+    order = status_keys(conn)
+    return {key: [s for s in order if s in have] for key, have in found.items()}
 
 
 def set_status(conn: sqlite3.Connection, key: str, statuses: list[str]) -> None:
     if not isinstance(statuses, list):
         raise TypeError("statuses must be a list")
-    unknown = [s for s in statuses if s not in STATUSES]
+    allowed = set(status_keys(conn))
+    unknown = [s for s in statuses if s not in allowed]
     if unknown:
         raise ValueError(f"unknown status {unknown[0]!r}")
     with conn:
@@ -239,6 +423,50 @@ def set_playtime(conn: sqlite3.Connection, key: str, hours: float | None) -> Non
             conn.execute("INSERT OR REPLACE INTO playtimes (key, minutes) VALUES (?, ?)", (key, minutes))
 
 
+HLTB_FIELDS = ("hltb_id", "name", "main_minutes", "extra_minutes", "full_minutes", "checked")
+
+
+def all_hltb(conn: sqlite3.Connection) -> dict[str, dict]:
+    return {r["key"]: {f: r[f] for f in HLTB_FIELDS} for r in conn.execute("SELECT * FROM howlongtobeat")}
+
+
+def clean_hltb(value) -> dict:
+    """A HowLongToBeat result as it is stored: validated, with only the known fields. Raises like the set_* ones."""
+    if not isinstance(value, dict):
+        raise TypeError("hltb must be an object")
+    hltb_id = value.get("hltb_id")
+    if isinstance(hltb_id, bool) or not isinstance(hltb_id, int) or not 0 < hltb_id < 10**9:
+        raise ValueError("id do HowLongToBeat inválido")
+    name = " ".join(str(value.get("name") or "").split())[:200]
+    if not name:
+        raise ValueError("nome do HowLongToBeat vazio")
+    record = {"hltb_id": hltb_id, "name": name}
+    for field in ("main_minutes", "extra_minutes", "full_minutes"):
+        minutes = value.get(field)
+        if minutes is not None:
+            if isinstance(minutes, bool) or not isinstance(minutes, int) or not 0 < minutes <= 100000 * 60:
+                raise ValueError("tempo do HowLongToBeat inválido")
+        record[field] = minutes
+    checked = value.get("checked")
+    try:
+        record["checked"] = date.fromisoformat(checked).isoformat() if checked else date.today().isoformat()
+    except (TypeError, ValueError):
+        raise ValueError("data da consulta inválida") from None
+    return record
+
+
+def set_hltb(conn: sqlite3.Connection, key: str, value: dict | None) -> None:
+    """Saves what was found on HowLongToBeat for a game. None removes it."""
+    record = None if value is None else clean_hltb(value)
+    with conn:
+        if record is None:
+            conn.execute("DELETE FROM howlongtobeat WHERE key = ?", (key,))
+        else:
+            conn.execute(
+                "INSERT OR REPLACE INTO howlongtobeat (key, hltb_id, name, main_minutes, extra_minutes, full_minutes, checked) "
+                "VALUES (:key, :hltb_id, :name, :main_minutes, :extra_minutes, :full_minutes, :checked)", {"key": key, **record})
+
+
 def all_notes(conn: sqlite3.Connection) -> dict[str, str]:
     return {r["key"]: r["note"] for r in conn.execute("SELECT key, note FROM notes")}
 
@@ -307,6 +535,7 @@ def load_meta(conn: sqlite3.Connection) -> Meta:
         release_years=all_release_years(conn),
         playtimes=all_playtimes(conn),
         notes=all_notes(conn),
+        hltb=all_hltb(conn),
         covers=all_covers(conn),
         dates=all_dates(conn),
         splits=split_keys(conn),

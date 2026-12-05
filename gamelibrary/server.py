@@ -3,8 +3,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import covers, store, transfer
-from .grouping import group_games
+from . import covers, hltb, net, store, transfer
+from .grouping import group_games, hltb_view
 from .providers import manual
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -29,6 +29,19 @@ def _string_list(value) -> list[str] | None:
     return value
 
 
+def _hltb_search(query) -> list[dict]:
+    """The only place where the server itself goes outside, and only because the user clicked "Buscar" on one game."""
+    if not isinstance(query, str):
+        raise TypeError("query must be a string")
+    try:
+        with net.session(), net.provider(hltb.PROVIDER):
+            return hltb.search(query[:200])
+    except net.BudgetExceeded:
+        raise ValueError("O HowLongToBeat pediu mais consultas do que o limite de segurança permite. Tente de novo.") from None
+    finally:
+        net.print_summary()
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path in ("/", "/index.html"):
@@ -38,6 +51,10 @@ class Handler(BaseHTTPRequestHandler):
             rows = conn.execute("SELECT * FROM games").fetchall()
             meta = store.load_meta(conn)
             self._send(200, "application/json", json.dumps(group_games(rows, meta)).encode())
+        elif self.path == "/api/config":
+            conn = store.connect()
+            self._send(200, "application/json", json.dumps(
+                {"statuses": store.status_catalog(conn), "platforms": store.platform_catalog(conn)}).encode())
         elif self.path.startswith("/covers/"):
             found = covers.read(self.path.removeprefix("/covers/"))
             if found:
@@ -71,8 +88,32 @@ class Handler(BaseHTTPRequestHandler):
                 result = transfer.preview_import(conn, data["data"], data.get("mode", "fill"))
             elif self.path == "/api/import/apply":
                 result = transfer.apply_import(conn, data["data"], data.get("mode", "fill"))
+            elif self.path == "/api/status-def":
+                result = {"key": store.save_status_def(conn, data.get("key"), data["label"], data.get("color"))}
+            elif self.path == "/api/status-def/delete":
+                store.delete_status_def(conn, data["key"])
+            elif self.path == "/api/platform-def":
+                result = {"key": store.save_platform_def(conn, data.get("key"), data["label"], data.get("color"))}
+            elif self.path == "/api/platform-def/delete":
+                store.delete_platform_def(conn, data["key"])
+            elif self.path == "/api/tags/rename":
+                result = store.rename_tag(conn, data["from"], data["to"])
             elif self.path == "/api/tags":
                 store.set_tags(conn, data["key"], _clean_tags(data.get("tags", [])))
+            elif self.path == "/api/hltb/search":
+                query = data["query"]
+                results = _hltb_search(query)
+                best = hltb.confident_match(results, query) if data.get("auto", True) is not False else None
+                if best:
+                    store.set_hltb(conn, data["key"], hltb.to_record(best))
+                    result = {"saved": hltb_view(store.all_hltb(conn)[data["key"]]), "results": results}
+                else:
+                    result = {"saved": None, "results": results}
+            elif self.path == "/api/hltb/choose":
+                store.set_hltb(conn, data["key"], hltb.to_record(data["result"]))
+                result = {"saved": hltb_view(store.all_hltb(conn)[data["key"]])}
+            elif self.path == "/api/hltb/clear":
+                store.set_hltb(conn, data["key"], None)
             elif self.path in ("/api/hide", "/api/unhide"):
                 store.set_hidden(conn, data["key"], data.get("title", ""), self.path == "/api/hide")
             elif self.path == "/api/status":
@@ -133,7 +174,7 @@ def serve(port: int, open_browser: bool) -> None:
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}"
     print(f"Serving on {url} (Ctrl+C to stop)")
-    print("Este servidor não faz chamadas externas (só o `sync` e os logins fazem).")
+    print("Este servidor só faz chamada externa quando você clica em \"Buscar\" (HowLongToBeat) em um jogo; fora isso, só o `sync` e os logins.")
     print("O navegador carrega as capas direto dos CDNs das lojas; isso não envolve a sua conta.")
     if open_browser:
         webbrowser.open(url)

@@ -38,4 +38,5 @@ class Meta:
     developers: dict[str, str] = field(default_factory=dict)  # typed by the user, wins over the automatic one
     release_years: dict[str, int] = field(default_factory=dict)  # likewise
     playtimes: dict[str, int] = field(default_factory=dict)  # minutes typed by the user, wins over the automatic sum
+    hltb: dict[str, dict] = field(default_factory=dict)  # what HowLongToBeat said, saved when the user asked
     splits: set[str] = field(default_factory=set)  # entry keys

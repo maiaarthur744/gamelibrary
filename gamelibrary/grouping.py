@@ -128,6 +128,14 @@ def _group_title(key: str, entries: list, main_titles: set[str]) -> str:
     return min(own or [t for t, _ in titles], key=lambda s: (len(s), s))
 
 
+def hltb_view(record: dict | None) -> dict | None:
+    if not record:
+        return None
+    return {"id": record["hltb_id"], "name": record["name"], "main": record["main_minutes"], "extra": record["extra_minutes"],
+            "full": record["full_minutes"], "checked": record["checked"],
+            "url": f"https://howlongtobeat.com/game/{record['hltb_id']}"}
+
+
 def group_games(rows, meta: Meta | None = None, aliases: tuple[dict[str, str], set[str]] | None = None) -> list[dict]:
     meta = meta or Meta()
     aliases, main_titles = aliases if aliases is not None else _load_aliases()
@@ -182,6 +190,7 @@ def group_games(rows, meta: Meta | None = None, aliases: tuple[dict[str, str], s
                 "release_year": typed_year or auto_year,
                 "release_year_auto": auto_year,
                 "release_year_custom": typed_year is not None,
+                "hltb": hltb_view(meta.hltb.get(key)),
                 "last_played": max(played) if played else None,
                 "covers": covers,
                 "alt_covers": [u for u in dict.fromkeys(alternatives) if u not in covers],

@@ -484,6 +484,241 @@
       .add-btn {
         margin-left: auto;
       }
+      .fold {
+        font: inherit;
+        font-size: 13px;
+        color: var(--muted);
+        background: none;
+        border: 0;
+        padding: 2px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+      }
+      .fold:hover {
+        color: var(--text);
+      }
+      .fold .arrow {
+        display: inline-block;
+        transition: transform 0.15s;
+      }
+      .fold[aria-expanded="false"] .arrow {
+        transform: rotate(-90deg);
+      }
+      .fold-summary {
+        font-size: 12px;
+        color: var(--accent);
+      }
+      .section-body {
+        display: contents;
+      }
+      .toolbar .row .tools {
+        display: inline-flex;
+        gap: 4px;
+        margin-left: 4px;
+      }
+      .chip.tool {
+        padding: 2px 9px;
+        color: var(--muted);
+      }
+      .chip.tool:hover {
+        color: var(--text);
+      }
+      .chip.tool[aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      .edit-hint {
+        font-size: 12px;
+        color: var(--accent);
+      }
+      .modes {
+        display: inline-flex;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        flex: none;
+      }
+      .mode:first-child {
+        border-radius: 999px 0 0 999px;
+      }
+      .mode:last-child {
+        border-radius: 0 999px 999px 0;
+      }
+      .mode {
+        font: inherit;
+        font-size: 12px;
+        color: var(--muted);
+        background: transparent;
+        border: 0;
+        padding: 3px 10px;
+        cursor: pointer;
+      }
+      .mode + .mode {
+        border-left: 1px solid var(--border);
+      }
+      .mode:hover {
+        color: var(--text);
+      }
+      .mode[aria-pressed="true"] {
+        color: var(--text);
+        background: var(--surface);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .mode[data-mode="none"][aria-pressed="true"] {
+        box-shadow: inset 0 0 0 1px #dc2626;
+      }
+      /* in "Excluir" mode the marked options read as removed */
+      [data-section].mode-none .chip[aria-pressed="true"] {
+        border-color: #dc2626;
+        box-shadow: inset 0 0 0 1px #dc2626;
+        text-decoration: line-through;
+      }
+      .is-editing .chip[data-p],
+      .is-editing .chip[data-s],
+      .is-editing .chip[data-t] {
+        border-style: dashed;
+      }
+      .swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .swatch {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        background: var(--sw);
+        padding: 0;
+        cursor: pointer;
+      }
+      .swatch[aria-pressed="true"] {
+        border-color: var(--text);
+        box-shadow: inset 0 0 0 2px var(--surface);
+      }
+      .swatch.default {
+        background: repeating-linear-gradient(45deg, var(--border) 0 4px, var(--surface) 4px 8px);
+        border-color: var(--border);
+      }
+      .swatch.default[aria-pressed="true"] {
+        border-color: var(--text);
+      }
+      .chip.danger:hover {
+        color: var(--st-dropped);
+        border-color: var(--st-dropped);
+      }
+      .form-actions .spacer {
+        flex: 1;
+      }
+      /* Where the menu lives. By default (and on narrow screens) the toolbar sits on top, as it always did. */
+      .searchbar {
+        flex: 1 1 220px;
+        display: flex;
+        min-width: 0;
+      }
+      .menu {
+        display: contents; /* its rows simply join the toolbar */
+      }
+      .toolbar .row.controls {
+        width: auto;
+      }
+      @media (max-width: 900px) {
+        #layoutBtn {
+          display: none;
+        }
+      }
+      /* The experiment: the menu in a column on the left, the search centered above the games. */
+      @media (min-width: 901px) {
+        body.side-menu main {
+          max-width: 1480px;
+        }
+        body.side-menu .layout {
+          display: grid;
+          grid-template-columns: 270px minmax(0, 1fr);
+          column-gap: 28px;
+          align-items: start;
+          /* the last row takes any extra height (when the menu is taller than the games),
+             so the games stay at the top instead of being spread out */
+          grid-template-rows: auto auto 1fr;
+          grid-template-areas:
+            "menu search"
+            "menu count"
+            "menu list";
+        }
+        body.side-menu .toolbar {
+          display: contents; /* the search bar and the menu become cells of the grid */
+        }
+        body.side-menu .searchbar {
+          grid-area: search;
+          position: sticky;
+          top: 0;
+          z-index: 2;
+          background: var(--bg);
+          padding: 8px 0 12px;
+          justify-content: center;
+          border-bottom: 1px solid var(--border);
+        }
+        body.side-menu .searchbar input[type="search"] {
+          flex: 0 1 560px;
+        }
+        body.side-menu .menu {
+          grid-area: menu;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          position: sticky;
+          top: 12px;
+          max-height: calc(100vh - 24px);
+          overflow-y: auto;
+          padding: 8px 8px 8px 0;
+        }
+        body.side-menu .menu .row {
+          width: 100%;
+        }
+        body.side-menu .menu .row.controls {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        body.side-menu .menu .row.controls .chip {
+          justify-content: center;
+        }
+        /* each filter section: its title and tools on one line, the chips below */
+        body.side-menu .menu [data-section] {
+          flex-wrap: wrap;
+          gap: 4px 8px;
+          padding-top: 10px;
+          border-top: 1px solid var(--border);
+        }
+        body.side-menu .menu [data-section] .fold {
+          order: 0;
+        }
+        body.side-menu .menu [data-section] .fold-summary {
+          order: 1;
+        }
+        body.side-menu .menu [data-section] .tools {
+          order: 2;
+          margin-left: auto;
+        }
+        body.side-menu .menu [data-section] .edit-hint {
+          order: 3;
+          flex-basis: 100%;
+        }
+        body.side-menu .menu [data-section] .modes {
+          order: 4;
+        }
+        body.side-menu .menu [data-section] .row[id$="Chips"] {
+          order: 5;
+          flex-basis: 100%;
+        }
+        body.side-menu .count {
+          grid-area: count;
+        }
+        body.side-menu #list {
+          grid-area: list;
+        }
+      }
       .header-actions {
         margin-left: auto;
         display: flex;
@@ -762,6 +997,69 @@
       .hours-input {
         width: 84px;
       }
+      .hltb {
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+      }
+      .hltb a {
+        color: var(--accent);
+      }
+      .hltb .times b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .hltb .times span + span::before {
+        content: "·";
+        margin: 0 6px;
+        color: var(--muted);
+      }
+      .hltb-results {
+        flex-basis: 100%;
+        display: grid;
+        gap: 6px;
+      }
+      .hltb-search {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .hltb-search input {
+        font: inherit;
+        font-size: 13px;
+        color: var(--text);
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 3px 8px;
+        min-width: 200px;
+        flex: 1 1 200px;
+      }
+      .hltb-option {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+        padding: 6px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+      .hltb-option .what {
+        flex: 1 1 220px;
+        min-width: 0;
+      }
+      .hltb-option .what b {
+        color: var(--text);
+      }
+      .hltb-msg.error {
+        color: #dc2626;
+      }
       .fact-note {
         font-size: 12px;
       }
@@ -821,14 +1119,18 @@
         </div>
       </header>
 
+      <div class="layout">
       <div class="toolbar">
-        <div class="row">
+        <div class="searchbar">
           <input
             type="search"
             id="search"
             placeholder="Buscar jogo…"
             autofocus
           />
+        </div>
+        <aside class="menu" id="menu" aria-label="Menu">
+        <div class="row controls">
           <select id="sort" aria-label="Ordenar">
             <option value="title">Nome</option>
             <option value="platforms">Mais plataformas</option>
@@ -860,24 +1162,78 @@
               Grade
             </button>
           </span>
+          <button
+            class="chip"
+            id="layoutBtn"
+            aria-pressed="true"
+            title="Mostrar o menu na lateral ou no topo"
+          >
+            Menu lateral
+          </button>
         </div>
-        <div class="row">
-          <span class="label">Tenho em:</span>
-          <span id="platformChips" class="row" style="width: auto"></span>
+        <div class="row" data-section="platforms">
+          <button type="button" class="fold" data-fold="platforms" aria-expanded="true">
+            <span class="arrow">▾</span> Tenho em:
+          </button>
+          <span class="fold-summary" data-summary="platforms" hidden></span>
+          <span class="section-body" data-body="platforms">
+            <span class="modes" data-modes="platforms" role="group" aria-label="Como combinar as opções marcadas">
+              <button type="button" class="mode" data-mode="all" aria-pressed="true" title="O jogo precisa ter TODAS as opções marcadas">Todas</button>
+              <button type="button" class="mode" data-mode="any" aria-pressed="false" title="O jogo precisa ter PELO MENOS UMA das opções marcadas">Qualquer uma</button>
+              <button type="button" class="mode" data-mode="none" aria-pressed="false" title="Esconde os jogos que tenham qualquer uma das opções marcadas">Excluir</button>
+            </span>
+            <span id="platformChips" class="row" style="width: auto"></span>
+            <span class="tools">
+              <button type="button" class="chip tool" data-add="platforms" title="Adicionar plataforma" aria-label="Adicionar plataforma">+</button>
+              <button type="button" class="chip tool" data-edit="platforms" aria-pressed="false" title="Editar" aria-label="Editar plataformas">✎</button>
+            </span>
+            <span class="edit-hint" data-hint="platforms" hidden>Clique em um item para editar</span>
+          </span>
         </div>
-        <div class="row">
-          <span class="label">Status:</span>
-          <span id="statusChips" class="row" style="width: auto"></span>
+        <div class="row" data-section="statuses">
+          <button type="button" class="fold" data-fold="statuses" aria-expanded="true">
+            <span class="arrow">▾</span> Status:
+          </button>
+          <span class="fold-summary" data-summary="statuses" hidden></span>
+          <span class="section-body" data-body="statuses">
+            <span class="modes" data-modes="statuses" role="group" aria-label="Como combinar as opções marcadas">
+              <button type="button" class="mode" data-mode="all" aria-pressed="true" title="O jogo precisa ter TODAS as opções marcadas">Todas</button>
+              <button type="button" class="mode" data-mode="any" aria-pressed="false" title="O jogo precisa ter PELO MENOS UMA das opções marcadas">Qualquer uma</button>
+              <button type="button" class="mode" data-mode="none" aria-pressed="false" title="Esconde os jogos que tenham qualquer uma das opções marcadas">Excluir</button>
+            </span>
+            <span id="statusChips" class="row" style="width: auto"></span>
+            <span class="tools">
+              <button type="button" class="chip tool" data-add="statuses" title="Adicionar status" aria-label="Adicionar status">+</button>
+              <button type="button" class="chip tool" data-edit="statuses" aria-pressed="false" title="Editar" aria-label="Editar status">✎</button>
+            </span>
+            <span class="edit-hint" data-hint="statuses" hidden>Clique em um item para editar</span>
+          </span>
         </div>
-        <div class="row" id="tagRow" hidden>
-          <span class="label">Tags:</span>
-          <span id="tagChips" class="row" style="width: auto"></span>
+        <div class="row" id="tagRow" hidden data-section="tags">
+          <button type="button" class="fold" data-fold="tags" aria-expanded="true">
+            <span class="arrow">▾</span> Tags:
+          </button>
+          <span class="fold-summary" data-summary="tags" hidden></span>
+          <span class="section-body" data-body="tags">
+            <span class="modes" data-modes="tags" role="group" aria-label="Como combinar as opções marcadas">
+              <button type="button" class="mode" data-mode="all" aria-pressed="true" title="O jogo precisa ter TODAS as opções marcadas">Todas</button>
+              <button type="button" class="mode" data-mode="any" aria-pressed="false" title="O jogo precisa ter PELO MENOS UMA das opções marcadas">Qualquer uma</button>
+              <button type="button" class="mode" data-mode="none" aria-pressed="false" title="Esconde os jogos que tenham qualquer uma das opções marcadas">Excluir</button>
+            </span>
+            <span id="tagChips" class="row" style="width: auto"></span>
+            <span class="tools">
+              <button type="button" class="chip tool" data-edit="tags" aria-pressed="false" title="Editar" aria-label="Editar tags">✎</button>
+            </span>
+            <span class="edit-hint" data-hint="tags" hidden>Clique em um item para editar</span>
+          </span>
         </div>
+        </aside>
       </div>
 
       <div class="count" id="count"></div>
       <datalist id="taglist"></datalist>
       <ul id="list"></ul>
+      </div>
     </main>
     <dialog id="dlg"></dialog>
     <dialog id="addDlg">
@@ -916,6 +1272,27 @@
       </form>
     </dialog>
 
+    <dialog id="defDlg">
+      <form id="defForm" class="add-form">
+        <h2 id="defTitle"></h2>
+        <p class="hint" id="defHint" hidden></p>
+        <label>
+          Nome
+          <input id="defName" required autocomplete="off" />
+        </label>
+        <div id="defColorWrap">
+          <span class="label">Cor</span>
+          <div class="swatches" id="defSwatches" role="group" aria-label="Cor"></div>
+        </div>
+        <p class="error" id="defError" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="chip danger" id="defDelete" hidden></button>
+          <span class="spacer"></span>
+          <button type="button" class="chip" id="defCancel">Cancelar</button>
+          <button type="submit" class="chip primary">Salvar</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="exportDlg">
       <form id="exportForm" class="add-form">
         <h2>Exportar dados</h2>
@@ -1019,16 +1396,16 @@
       </form>
     </dialog>
     <script>
-      const PLATFORM_NAMES = {
-        steam: "Steam",
-        gog: "GOG",
-        epic: "Epic",
-        battlenet: "Battle.net",
-        amazon: "Amazon Games",
-      };
+      // Filled by applyConfig() from the server: the built-in platforms and statuses plus the ones you added.
+      let platformDefs = new Map();
+      let statusDefs = new Map();
       const name = (p) =>
-        PLATFORM_NAMES[p] || p.replace(/\b\w/g, (c) => c.toUpperCase());
-      const color = (p) => `var(--${PLATFORM_NAMES[p] ? p : "other"})`;
+        platformDefs.get(p)?.label || p.replace(/\b\w/g, (c) => c.toUpperCase());
+      const color = (p) => {
+        const def = platformDefs.get(p);
+        if (def?.color) return def.color;
+        return `var(--${def?.builtin ? p : "other"})`;
+      };
       const esc = (s) =>
         String(s).replace(
           /[&<>"']/g,
@@ -1081,18 +1458,23 @@
       let dupOnly = false;
       let showHidden = false;
       const selectedTags = new Set();
-      const selectedStatus = new Set(); // all-of (like tags); "none" is exclusive
-      const STATUSES = [
-        ["playing", "Jogando"],
-        ["played", "Jogado"],
-        ["backlog", "Para jogar"],
-        ["replay", "Para jogar novamente"],
-        ["dropped", "Abandonado"],
-        ["multiplayer", "Multiplayer/Co-op"],
-        ["endless", "Sem fim"],
-        ["unplayed", "Não jogado"],
-      ];
-      const statusLabel = (k) => (STATUSES.find((s) => s[0] === k) || [])[1];
+      const selectedStatus = new Set(); // "none" (no status) can't be combined with others in "all" mode
+      // How the marked options of a section combine: all = has every one, any = has at least one,
+      // none = has none of them (exclusion). Different sections always combine with "and".
+      const MODES_KEY = "filterModes";
+      const modes = { platforms: "all", statuses: "all", tags: "all" };
+      try {
+        const saved = JSON.parse(localStorage.getItem(MODES_KEY) || "{}");
+        for (const k of Object.keys(modes)) if (["all", "any", "none"].includes(saved[k])) modes[k] = saved[k];
+      } catch {}
+      function matchesMode(mode, chosen, values) {
+        if (!chosen.size) return true;
+        if (mode === "any") return [...chosen].some((v) => values.includes(v));
+        if (mode === "none") return ![...chosen].some((v) => values.includes(v));
+        return [...chosen].every((v) => values.includes(v));
+      }
+      let STATUSES = []; // [key, label], in display order
+      const statusLabel = (k) => statusDefs.get(k)?.label;
       let tagCase = new Map(); // lowercase -> spelling already in use
       let dlgKey = null;
       let view = "grid";
@@ -1144,12 +1526,11 @@
         const counts = {};
         for (const g of shown())
           for (const p of g.platforms) counts[p] = (counts[p] || 0) + 1;
-        $("platformChips").innerHTML = Object.keys(counts)
-          .sort()
+        $("platformChips").innerHTML = platformChoices()
           .map(
             (p) =>
               `<button class="chip" data-p="${esc(p)}" aria-pressed="${selected.has(p)}" style="--c:${color(p)}">
-       <span class="dot"></span>${esc(name(p))} <span class="n">${counts[p]}</span></button>`,
+       <span class="dot"></span>${esc(name(p))} <span class="n">${counts[p] || 0}</span></button>`,
           )
           .join("");
         renderStatusChips();
@@ -1171,12 +1552,9 @@
         let list = shown().filter(
           (g) =>
             (!dupOnly || g.platforms.length > 1) &&
-            [...selected].every((p) => g.platforms.includes(p)) &&
-            [...selectedTags].every((t) => g.tags.includes(t)) &&
-            (!selectedStatus.size ||
-              (selectedStatus.has("none")
-                ? !g.statuses.length
-                : [...selectedStatus].every((s) => g.statuses.includes(s)))) &&
+            matchesMode(modes.platforms, selected, g.platforms) &&
+            matchesMode(modes.tags, selectedTags, g.tags) &&
+            matchesMode(modes.statuses, selectedStatus, g.statuses.length ? g.statuses : ["none"]) &&
             (!q ||
               g.entries.some((e) => e.title.toLowerCase().includes(q)) ||
               g.title.toLowerCase().includes(q) ||
@@ -1271,6 +1649,29 @@
           )
           .join("");
 
+      // How long HowLongToBeat says a game takes: 515 minutes -> "8 h 35 min".
+      const hltbTime = (m) =>
+        m == null ? "" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+      const hltbDate = (iso) => (iso || "").split("-").reverse().join("/");
+      function hltbInner(g) {
+        const key = esc(g.key);
+        const h = g.hltb;
+        if (!h)
+          return `<button class="link-btn" data-action="hltb-search" data-key="${key}" title="Procura este jogo no site HowLongToBeat (usa a internet só agora)">⏱ Buscar tempo para zerar (HowLongToBeat)</button>
+            <span class="hltb-msg fact-note" role="status"></span><div class="hltb-results" hidden></div>`;
+        const times = [
+          h.main != null ? `<span>História <b>${hltbTime(h.main)}</b></span>` : "",
+          h.extra != null ? `<span>+ Extras <b>${hltbTime(h.extra)}</b></span>` : "",
+          h.full != null ? `<span>100% <b>${hltbTime(h.full)}</b></span>` : "",
+        ].join("");
+        return `<span>⏱ <a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer" title="Abrir no HowLongToBeat">${esc(h.name)}</a></span>
+          <span class="times">${times || "sem tempos informados para este jogo"}</span>
+          <span class="fact-note" title="Data da consulta">consultado em ${esc(hltbDate(h.checked))}</span>
+          <button class="link-btn" data-action="hltb-search" data-again="1" data-key="${key}">Buscar de novo</button>
+          <button class="link-btn" data-action="hltb-clear" data-key="${key}">Remover</button>
+          <span class="hltb-msg fact-note" role="status"></span><div class="hltb-results" hidden></div>`;
+      }
+
       function entriesHtml(g) {
         const picker = `<div class="status-pick">${STATUSES.map(
           ([k, label]) =>
@@ -1296,6 +1697,7 @@
           <span class="fact-note" data-field="year">${esc(yearNote(g))}</span>
           <label>Horas jogadas <input class="hours-input" type="number" min="0" step="any" data-key="${esc(g.key)}" value="${esc(hoursValue(g))}" placeholder="0"></label>
           <span class="fact-note" data-field="hours">${esc(hoursNote(g))}</span></div>`;
+        const hltb = `<div class="hltb" data-key="${esc(g.key)}">${hltbInner(g)}</div>`;
         const note = `<textarea class="note-input" data-key="${esc(g.key)}" rows="3" maxlength="20000" placeholder="Anotações ou review…">${esc(g.note)}</textarea>`;
         const dates = `<div class="dates">
           <label>Início <input type="date" class="date-input" data-key="${esc(g.key)}" data-field="started" value="${esc(g.started || "")}" max="${esc(g.finished || "")}"></label>
@@ -1338,6 +1740,7 @@
           picker +
           rating +
           facts +
+          hltb +
           dates +
           g.entries
             .map(
@@ -1418,6 +1821,7 @@
     </details></li>`;
 
       function render(reuse = false) {
+        renderFolds(); // the "N filtros ativos" note on folded sections
         const rebuild = reuse !== true || stale;
         const open = rebuild
           ? new Set(
@@ -1541,11 +1945,73 @@
           ?.focus();
       }
 
+      // ---- HowLongToBeat: the only thing here that goes to the internet, and only when asked ----
+      function hltbMessage(box, text, isError = false) {
+        const el = box.querySelector(".hltb-msg");
+        el.textContent = text;
+        el.classList.toggle("error", isError);
+      }
+
+      function refreshHltb(g) {
+        for (const box of document.querySelectorAll(`.hltb[data-key="${CSS.escape(g.key)}"]`))
+          box.innerHTML = hltbInner(g);
+      }
+
+      async function hltbSearch(g, box, query, askWhich) {
+        const buttons = box.querySelectorAll("button");
+        buttons.forEach((b) => (b.disabled = true));
+        hltbMessage(box, "Buscando no HowLongToBeat…");
+        const res = await api("/api/hltb/search", { key: g.key, query, auto: !askWhich });
+        buttons.forEach((b) => (b.disabled = false));
+        if (!res.ok) return hltbMessage(box, failMessage(res), true);
+        if (res.data.saved) {
+          g.hltb = res.data.saved;
+          return refreshHltb(g);
+        }
+        const results = res.data.results;
+        box._hltbResults = results;
+        hltbMessage(
+          box,
+          results.length
+            ? "Qual destes é o jogo? (o tempo só é salvo quando você escolher)"
+            : "Nada encontrado. Tente outro nome:",
+        );
+        const options = results
+          .map(
+            (r, i) => `<div class="hltb-option"><span class="what"><b>${esc(r.name)}</b>${r.year ? ` (${r.year})` : ""}${r.type !== "game" ? ` · ${esc(r.type)}` : ""}<br>
+              ${[r.main != null ? `História ${hltbTime(r.main)}` : "", r.extra != null ? `+ Extras ${hltbTime(r.extra)}` : "", r.full != null ? `100% ${hltbTime(r.full)}` : ""].filter(Boolean).join(" · ") || "sem tempos informados"}</span>
+              <button class="link-btn" data-action="hltb-pick" data-index="${i}" data-key="${esc(g.key)}">Usar este</button></div>`,
+          )
+          .join("");
+        const list = box.querySelector(".hltb-results");
+        list.hidden = false;
+        list.innerHTML = `${options}<div class="hltb-search"><input class="hltb-query" value="${esc(query)}" maxlength="200" aria-label="Nome para buscar">
+          <button class="link-btn" data-action="hltb-run" data-key="${esc(g.key)}">Buscar com este nome</button></div>`;
+      }
+
       document.addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-action]");
         if (!btn) return;
         const g = byKey.get(btn.dataset.key);
         const action = btn.dataset.action;
+        if (action === "hltb-clear") {
+          if (!(await post("/api/hltb/clear", { key: g.key }))) return;
+          g.hltb = null;
+          return refreshHltb(g);
+        }
+        if (action === "hltb-search" || action === "hltb-run") {
+          const box = btn.closest(".hltb");
+          const typed = box.querySelector(".hltb-query")?.value;
+          return hltbSearch(g, box, typed ?? g.title, btn.dataset.again === "1" || action === "hltb-run");
+        }
+        if (action === "hltb-pick") {
+          const box = btn.closest(".hltb");
+          const result = box._hltbResults[Number(btn.dataset.index)];
+          const res = await api("/api/hltb/choose", { key: g.key, result });
+          if (!res.ok) return hltbMessage(box, failMessage(res), true);
+          g.hltb = res.data.saved;
+          return refreshHltb(g);
+        }
         if (action === "untag") {
           return saveTags(
             g,
@@ -1640,6 +2106,11 @@
         render();
       });
       document.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target.classList.contains("hltb-query")) {
+          e.preventDefault();
+          e.target.closest(".hltb").querySelector('[data-action="hltb-run"]').click();
+          return;
+        }
         if (e.key !== "Enter" || !e.target.classList.contains("tag-input"))
           return;
         const g = byKey.get(e.target.dataset.key);
@@ -1658,6 +2129,7 @@
       $("tagChips").addEventListener("click", (e) => {
         const btn = e.target.closest("[data-t]");
         if (!btn) return;
+        if (editing.tags) return editTag(btn.dataset.t);
         selectedTags.has(btn.dataset.t)
           ? selectedTags.delete(btn.dataset.t)
           : selectedTags.add(btn.dataset.t);
@@ -1668,11 +2140,14 @@
         const btn = e.target.closest("[data-s]");
         if (!btn) return;
         const s = btn.dataset.s;
+        if (editing.statuses) return s === "none" ? undefined : editStatus(s);
         if (selectedStatus.has(s)) selectedStatus.delete(s);
         else {
-          if (s === "none")
-            selectedStatus.clear(); // "no status" can't combine with others
-          else selectedStatus.delete("none");
+          if (modes.statuses === "all") {
+            if (s === "none")
+              selectedStatus.clear(); // "no status" can't combine with others
+            else selectedStatus.delete("none");
+          }
           selectedStatus.add(s);
         }
         renderStatusChips();
@@ -1860,7 +2335,7 @@
       }
 
       function openExportDialog() {
-        const platforms = [...new Set(groups.flatMap((g) => g.platforms))].sort();
+        const platforms = platformChoices();
         const tags = [...new Set(groups.flatMap((g) => g.tags))].sort((a, b) =>
           a.localeCompare(b),
         );
@@ -1929,7 +2404,7 @@
       const FIELD_LABELS = {
         statuses: "Status", tags: "Tags", rating: "Nota", note: "Anotação", developer: "Desenvolvedora",
         release_year: "Ano", playtime_minutes: "Horas", started: "Início", finished: "Fim", cover: "Capa",
-        aliases: "Junção de títulos",
+        hltb: "Tempo (HowLongToBeat)", aliases: "Junção de títulos",
       };
       const RESOLUTIONS = { kept_local: "mantido o daqui", imported: "usado o do arquivo", merged: "unidos" };
       function fieldValue(field, v) {
@@ -1958,6 +2433,7 @@
             <li>Campos: <b>${f.written}</b> novos, ${f.unchanged} já iguais, ${f.kept_local} mantidos por já existirem aqui,
               ${f.overwritten} sobrescritos, ${f.merged} unidos${f.skipped_invalid ? `, ${f.skipped_invalid} ignorados por valor inválido` : ""}.</li>
             <li>Jogos manuais: <b>${m.added}</b> novos, ${m.already_there} já existiam${m.invalid ? `, ${m.invalid} inválidos` : ""}.</li>
+            ${r.definitions && (r.definitions.added || r.definitions.updated) ? `<li>Status e plataformas próprios: <b>${r.definitions.added}</b> novos${r.definitions.updated ? `, ${r.definitions.updated} atualizados` : ""}.</li>` : ""}
             <li>Separações: ${r.splits.added} novas. Junções de títulos: ${r.aliases.added} novas${r.aliases.conflicting ? `, ${r.aliases.conflicting} em conflito (mantidas as daqui)` : ""}.</li>
           </ul>
           ${rows ? `<p>Conflitos${r.conflicts_total > 15 ? ` (primeiros 15 de ${r.conflicts_total})` : ""}:</p>
@@ -2065,9 +2541,251 @@
           radio.addEventListener("change", () => importData && previewImport()),
         );
 
+      // ---- filters: fold away, add, edit ----
+      // The status and platform lists are not fixed in the page: they come from the server, so new ones can
+      // be added here. Built-in ones can be renamed and recolored, and put back as they were.
+      const PALETTE = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#84cc16", "#f97316", "#64748b"];
+      const editing = { platforms: false, statuses: false, tags: false };
+      const SECTION_NAMES = { platforms: "plataformas", statuses: "status", tags: "tags" };
+
+      function applyConfig(cfg) {
+        STATUSES = cfg.statuses.map((s) => [s.key, s.label]);
+        statusDefs = new Map(cfg.statuses.map((s) => [s.key, s]));
+        platformDefs = new Map(cfg.platforms.map((p) => [p.key, p]));
+        for (const s of cfg.statuses) {
+          const prop = `--st-${s.key}`;
+          if (s.color) document.documentElement.style.setProperty(prop, s.color);
+          else document.documentElement.style.removeProperty(prop); // back to the built-in color
+        }
+      }
+
+      // Platforms worth listing: those with games, plus the ones you defined yourself (even with no games yet).
+      function platformChoices() {
+        const present = new Set(groups.flatMap((g) => g.platforms));
+        const listed = new Set(present);
+        for (const p of platformDefs.values()) if (!p.builtin) listed.add(p.key);
+        return [...listed].sort(); // alphabetical, as it always was
+      }
+
+      // A section can be folded away to leave the toolbar shorter. The choice is remembered.
+      const FOLD_KEY = "foldedSections";
+      let folded = new Set();
+      try {
+        folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]"));
+      } catch {}
+
+      function renderFolds() {
+        const selectedCount = { platforms: selected.size, statuses: selectedStatus.size, tags: selectedTags.size };
+        for (const section of Object.keys(SECTION_NAMES)) {
+          const closed = folded.has(section);
+          document.querySelector(`[data-fold="${section}"]`).setAttribute("aria-expanded", String(!closed));
+          document.querySelector(`[data-body="${section}"]`).hidden = closed;
+          const summary = document.querySelector(`[data-summary="${section}"]`);
+          const n = selectedCount[section];
+          summary.hidden = !(closed && n);
+          summary.textContent =
+            modes[section] === "none"
+              ? n === 1 ? "1 excluído" : `${n} excluídos`
+              : n === 1 ? "1 filtro ativo" : `${n} filtros ativos`;
+        }
+      }
+
+      function renderModes() {
+        for (const section of Object.keys(SECTION_NAMES)) {
+          document.querySelector(`[data-section="${section}"]`).classList.toggle("mode-none", modes[section] === "none");
+          for (const b of document.querySelectorAll(`[data-modes="${section}"] .mode`))
+            b.setAttribute("aria-pressed", String(b.dataset.mode === modes[section]));
+        }
+      }
+
+      function setMode(section, mode) {
+        modes[section] = mode;
+        // "no status" only makes sense alone when asking for "all"
+        if (section === "statuses" && mode === "all" && selectedStatus.has("none") && selectedStatus.size > 1)
+          selectedStatus.delete("none");
+        try {
+          localStorage.setItem(MODES_KEY, JSON.stringify(modes));
+        } catch {}
+        renderModes();
+        renderStatusChips();
+        renderFolds();
+        refilter();
+      }
+      for (const box of document.querySelectorAll("[data-modes]"))
+        box.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-mode]");
+          if (b) setMode(box.dataset.modes, b.dataset.mode);
+        });
+
+      function toggleFold(section) {
+        folded.has(section) ? folded.delete(section) : folded.add(section);
+        try {
+          localStorage.setItem(FOLD_KEY, JSON.stringify([...folded]));
+        } catch {}
+        renderFolds();
+      }
+
+      function toggleEditing(section) {
+        editing[section] = !editing[section];
+        const button = document.querySelector(`[data-edit="${section}"]`);
+        button.setAttribute("aria-pressed", String(editing[section]));
+        document.querySelector(`[data-section="${section}"]`).classList.toggle("is-editing", editing[section]);
+        document.querySelector(`[data-hint="${section}"]`).hidden = !editing[section];
+      }
+
+      // One small dialog serves every "new" and "edit": a name, optionally a color, and an optional delete.
+      let editor = null;
+      function openEditor(options) {
+        editor = { color: options.color ?? null, ...options };
+        $("defTitle").textContent = options.title;
+        $("defHint").textContent = options.hint || "";
+        $("defHint").hidden = !options.hint;
+        $("defName").value = options.name || "";
+        $("defName").maxLength = options.maxLength || 30;
+        showMsg("defError", "");
+        $("defColorWrap").hidden = !options.withColor;
+        $("defDelete").hidden = !options.deleteLabel;
+        $("defDelete").textContent = options.deleteLabel || "";
+        renderSwatches();
+        $("defDlg").showModal();
+        $("defName").focus();
+        $("defName").select();
+      }
+
+      function renderSwatches() {
+        if (!editor.withColor) return;
+        const choices = [...PALETTE];
+        if (editor.color && !choices.includes(editor.color)) choices.unshift(editor.color);
+        const swatch = (value, label, extra = "") =>
+          `<button type="button" class="swatch ${extra}" data-color="${esc(value)}" style="--sw:${esc(value || "transparent")}" aria-pressed="${(editor.color || "") === value}" aria-label="${esc(label)}" title="${esc(label)}"></button>`;
+        $("defSwatches").innerHTML =
+          (editor.allowDefaultColor ? swatch("", "Cor padrão", "default") : "") +
+          choices.map((c) => swatch(c, `Cor ${c}`)).join("");
+      }
+
+      async function saveEditor(e) {
+        e.preventDefault();
+        showMsg("defError", "");
+        const result = await editor.save({ name: $("defName").value, color: editor.color });
+        if (result && result.error) return showMsg("defError", result.error);
+        $("defDlg").close();
+        await load();
+      }
+
+      async function deleteInEditor() {
+        if (editor.confirmDelete && !confirm(editor.confirmDelete)) return;
+        const result = await editor.remove();
+        if (result && result.error) return showMsg("defError", result.error);
+        $("defDlg").close();
+        await load();
+      }
+
+      const sendDef = async (path, body) => {
+        const res = await api(path, body);
+        return res.ok ? null : { error: failMessage(res) };
+      };
+
+      function newStatus() {
+        openEditor({
+          title: "Novo status", name: "", withColor: true, color: PALETTE[0],
+          hint: "Ele aparece no painel de cada jogo e nos filtros.",
+          save: ({ name, color }) => sendDef("/api/status-def", { label: name, color }),
+        });
+      }
+
+      function editStatus(key) {
+        const def = statusDefs.get(key);
+        if (!def) return;
+        const changed = def.label !== def.default_label || def.color;
+        openEditor({
+          title: "Editar status", name: def.label, withColor: true,
+          color: def.color, allowDefaultColor: def.builtin,
+          hint: def.builtin ? "É um status que já vem com o programa: você pode trocar o nome e a cor." : "",
+          deleteLabel: def.builtin ? (changed ? "Restaurar padrão" : "") : "Excluir",
+          confirmDelete: def.builtin ? "" : `Excluir o status “${def.label}”?`,
+          save: ({ name, color }) => sendDef("/api/status-def", { key, label: name, color: color || null }),
+          remove: () => sendDef("/api/status-def/delete", { key }),
+        });
+      }
+
+      function newPlatform() {
+        openEditor({
+          title: "Nova plataforma", name: "", withColor: true, color: PALETTE[0],
+          hint: "Ela passa a aparecer ao adicionar um jogo e nos filtros.",
+          save: ({ name, color }) => sendDef("/api/platform-def", { label: name, color }),
+        });
+      }
+
+      function editPlatform(key) {
+        const def = platformDefs.get(key);
+        const games = groups.filter((g) => g.platforms.includes(key)).length;
+        openEditor({
+          title: "Editar plataforma", name: name(key), withColor: true, color: def?.color || null,
+          allowDefaultColor: !def || def.builtin,
+          hint: def?.builtin ? "É uma plataforma que já vem com o programa: você pode trocar o nome e a cor." : "",
+          deleteLabel: def ? (def.builtin ? (def.label !== def.default_label || def.color ? "Restaurar padrão" : "") : games ? "Remover nome e cor" : "Excluir") : "",
+          confirmDelete: def && !def.builtin ? `Remover o nome e a cor de “${def.label}”?${games ? " Os jogos continuam, com o visual simples." : ""}` : "",
+          save: ({ name: label, color }) => sendDef("/api/platform-def", { key, label, color: color || null }),
+          remove: () => sendDef("/api/platform-def/delete", { key }),
+        });
+      }
+
+      function editTag(tag) {
+        openEditor({
+          title: "Renomear tag", name: tag, withColor: false, maxLength: 40,
+          hint: "O novo nome vale para todos os jogos que têm essa tag.",
+          save: async ({ name: next }) => {
+            const clean = next.trim().replace(/\s+/g, " ");
+            if (clean === tag) return null;
+            const clash = groups.flatMap((g) => g.tags).some((t) => t !== tag && t.toLowerCase() === clean.toLowerCase());
+            if (clash && !confirm(`Já existe uma tag “${clean}”. As duas serão unidas numa só. Continuar?`))
+              return { error: "Nada foi alterado." };
+            selectedTags.delete(tag);
+            return sendDef("/api/tags/rename", { from: tag, to: clean });
+          },
+        });
+      }
+
+      document.querySelectorAll("[data-fold]").forEach((b) => b.addEventListener("click", () => toggleFold(b.dataset.fold)));
+      document.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => toggleEditing(b.dataset.edit)));
+      document.querySelector('[data-add="statuses"]').addEventListener("click", newStatus);
+      document.querySelector('[data-add="platforms"]').addEventListener("click", newPlatform);
+      $("defForm").addEventListener("submit", saveEditor);
+      $("defDelete").addEventListener("click", deleteInEditor);
+      $("defCancel").addEventListener("click", () => $("defDlg").close());
+      $("defDlg").addEventListener("click", (e) => {
+        if (e.target === $("defDlg")) $("defDlg").close();
+      });
+      $("defSwatches").addEventListener("click", (e) => {
+        const swatch = e.target.closest("[data-color]");
+        if (!swatch) return;
+        editor.color = swatch.dataset.color || null;
+        renderSwatches();
+      });
+      renderModes();
+      renderFolds();
+
+      // The menu on the left (the experiment) or on top. Remembered; on by default for now.
+      const SIDE_KEY = "sideMenu";
+      function applySideMenu(on) {
+        document.body.classList.toggle("side-menu", on);
+        $("layoutBtn").setAttribute("aria-pressed", String(on));
+        try {
+          localStorage.setItem(SIDE_KEY, on ? "1" : "0");
+        } catch {}
+      }
+      let storedSide = "1";
+      try {
+        storedSide = localStorage.getItem(SIDE_KEY) ?? "1";
+      } catch {}
+      applySideMenu(storedSide !== "0");
+      $("layoutBtn").addEventListener("click", () =>
+        applySideMenu(!document.body.classList.contains("side-menu")),
+      );
+
       // ---- add a game by hand ----
       function openAddDialog() {
-        const known = new Set(["steam", "gog", "epic", "battlenet", "amazon"]);
+        const known = new Set(platformDefs.keys());
         for (const g of groups) for (const p of g.platforms) known.add(p);
         $("addPlatform").innerHTML =
           [...known]
@@ -2123,13 +2841,19 @@
         const btn = e.target.closest("[data-p]");
         if (!btn) return;
         const p = btn.dataset.p;
+        if (editing.platforms) return editPlatform(p);
         selected.has(p) ? selected.delete(p) : selected.add(p);
         btn.setAttribute("aria-pressed", selected.has(p));
         refilter();
       });
 
       async function load() {
-        groups = await (await fetch("/api/games")).json();
+        const [config, games] = await Promise.all([
+          fetch("/api/config").then((r) => r.json()),
+          fetch("/api/games").then((r) => r.json()),
+        ]);
+        applyConfig(config);
+        groups = games;
         byKey = new Map(groups.map((g) => [g.key, g]));
         renderStats();
         renderChips();

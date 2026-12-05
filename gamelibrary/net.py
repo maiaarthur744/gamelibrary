@@ -1,6 +1,7 @@
 """Every request this app sends to an outside service goes through here.
 
-- Only allowed inside `session()` (the `sync` and `*-login` commands). Anywhere else it raises.
+- Only allowed inside `session()` (the `sync` and `*-login` commands, and the one HowLongToBeat lookup the user asks
+  for with a click). Anywhere else it raises.
 - Each request is logged to the terminal (host and path only: never the query string, which holds keys).
 - Each provider has a request budget per run; going over it stops the run before anything is sent.
 - Requests are spaced out, so there are no bursts.
@@ -19,7 +20,7 @@ MIN_INTERVAL = 0.3  # seconds between requests
 # Steam/GOG need 2-6 in practice. Epic needs a handful once Legendary's cache is warm, but its first run
 # fetches metadata for every game (about 2 requests each) and then for the third-party items, so the ceiling
 # must be high enough for that to finish in ONE run. Cutting it short only made first syncs never finish.
-BUDGETS = {"steam": 20, "gog": 20, "epic": 2000, "manual": 0}
+BUDGETS = {"steam": 20, "gog": 20, "epic": 2000, "manual": 0, "hltb": 20}  # hltb: one lookup is 2 to ~8 requests
 DEFAULT_BUDGET = 20
 
 
@@ -114,19 +115,30 @@ def _reserve(what: str) -> int:
         return _counts[_provider]
 
 
-def get(url: str, *, params: dict | None = None, headers: dict | None = None, timeout: float = 30) -> httpx.Response:
+def _send(method: str, url: str, *, params=None, headers=None, json=None, timeout: float = 30) -> httpx.Response:
     parts = urlsplit(url)
     where = f"{parts.netloc}{parts.path}"  # no query string: it carries API keys
-    n = _reserve(f"GET {where}")
-    label = f"{_provider:<6} GET {where}"
+    n = _reserve(f"{method} {where}")
+    label = f"{_provider:<6} {method} {where}"
     started = time.monotonic()
     try:
-        response = httpx.get(url, params=params, headers=headers, timeout=timeout)
+        if method == "POST":
+            response = httpx.post(url, headers=headers, json=json, timeout=timeout)
+        else:
+            response = httpx.get(url, params=params, headers=headers, timeout=timeout)
     except httpx.HTTPError as e:
         log(f"{label} -> ERRO {type(e).__name__} [{n}/{_budget}]")
         raise
     log(f"{label} -> {response.status_code} ({time.monotonic() - started:.1f}s) [{n}/{_budget}]")
     return response
+
+
+def get(url: str, *, params: dict | None = None, headers: dict | None = None, timeout: float = 30) -> httpx.Response:
+    return _send("GET", url, params=params, headers=headers, timeout=timeout)
+
+
+def post(url: str, *, json=None, headers: dict | None = None, timeout: float = 30) -> httpx.Response:
+    return _send("POST", url, headers=headers, json=json, timeout=timeout)
 
 
 def print_summary() -> None:

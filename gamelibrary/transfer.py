@@ -1,5 +1,5 @@
 """Export and import of the organization you built: status, tags, notes, ratings, developers, years, hours,
-dates, cover links and hidden games, plus the games you added by hand, the splits and the title aliases.
+HowLongToBeat times, dates, cover links and hidden games, plus the games you added by hand, the splits and the title aliases.
 
 The games the stores return are NOT part of it: each computer gets its own with `sync`. Everything here is
 keyed by the group key (derived from the title, the same on any machine), so an import works before or after
@@ -8,6 +8,7 @@ runs the very same code on an in-memory copy of the database.
 """
 import copy
 import json
+import re
 import shutil
 import sqlite3
 import threading
@@ -29,13 +30,14 @@ _lock = threading.Lock()  # one import at a time
 
 # --------------------------------------------------------------------------- validation
 # These mirror what store.set_* accepts (tests/test_transfer.py checks they agree), but never write.
-def check_statuses(value) -> list[str]:
+def check_statuses(value, allowed=store.STATUSES) -> list[str]:
+    """`allowed` is every status key known here, in display order (the built-in ones plus the user's own)."""
     if not isinstance(value, list):
         raise TypeError("statuses must be a list")
-    unknown = [s for s in value if s not in store.STATUSES]
+    unknown = [s for s in value if s not in allowed]
     if unknown:
         raise ValueError(f"unknown status {unknown[0]!r}")
-    return [s for s in store.STATUSES if s in value]
+    return [s for s in allowed if s in value]
 
 
 def check_tags(value) -> list[str]:
@@ -125,6 +127,8 @@ def _organization(key: str, meta, title: str) -> dict:
         record["finished"] = finished
     if key in meta.covers:
         record["cover"] = meta.covers[key]
+    if key in meta.hltb:
+        record["hltb"] = dict(meta.hltb[key])
     if key in meta.hidden:
         record["hidden"] = True
     return record
@@ -141,7 +145,7 @@ def export_data(conn: sqlite3.Connection, *, keys=None, platforms=None, statuses
     meta = store.load_meta(conn)
     groups = {g["key"]: g for g in group_games(rows, meta)}
     organized = (set(meta.status) | set(meta.tags) | set(meta.ratings) | set(meta.notes) | set(meta.developers)
-                 | set(meta.release_years) | set(meta.playtimes) | set(meta.dates) | set(meta.covers) | meta.hidden)
+                 | set(meta.release_years) | set(meta.playtimes) | set(meta.dates) | set(meta.covers) | set(meta.hltb) | meta.hidden)
     candidates = set(groups) | organized
 
     def matches(key: str) -> bool:
@@ -189,10 +193,13 @@ def export_data(conn: sqlite3.Connection, *, keys=None, platforms=None, statuses
         "groups": out_groups,
         "manual_games": manual_out,
         "splits": sorted(set(splits)),
+        "status_defs": [{"key": k, "label": label, "color": color} for k, (label, color) in store._defs(conn, "status_defs").items()],
+        "platform_defs": [{"key": k, "label": label, "color": color} for k, (label, color) in store._defs(conn, "platform_defs").items()],
         "aliases": [[k, v] for k, v in aliases],
     }
     export["summary"] = {"groups": len(out_groups), "manual_games": len(manual_out), "splits": len(export["splits"]),
                          "aliases": len(aliases), "uploaded_covers_skipped": skipped_uploads,
+                         "definitions": len(export["status_defs"]) + len(export["platform_defs"]),
                          "warnings": [alias_problem] if alias_problem else []}
     return export
 
@@ -240,7 +247,8 @@ def _validate(data) -> dict:
     if data.get("version") != VERSION:
         raise ValueError(f"Versão {data.get('version')!r} do arquivo não é suportada (esperado {VERSION}). "
                          "Atualize o programa neste computador.")
-    for field, kind in (("groups", list), ("manual_games", list), ("splits", list), ("aliases", list)):
+    for field, kind in (("groups", list), ("manual_games", list), ("splits", list), ("aliases", list),
+                        ("status_defs", list), ("platform_defs", list)):
         if not isinstance(data.get(field, []), kind):
             raise ValueError(f"O arquivo está malformado: '{field}' deveria ser uma lista.")
     if len(data.get("groups", [])) > MAX_GROUPS:
@@ -281,6 +289,7 @@ def _run_import(conn: sqlite3.Connection, ws: Workspace, data: dict, mode: str, 
               "groups": {"found_here": 0, "matched_by_license": 0, "waiting_for_the_game": 0, "touched": 0},
               "fields": {"written": 0, "unchanged": 0, "kept_local": 0, "overwritten": 0, "merged": 0, "skipped_invalid": 0},
               "manual_games": {"added": 0, "already_there": 0, "invalid": 0},
+              "definitions": {"added": 0, "already_there": 0, "updated": 0, "invalid": 0},
               "splits": {"added": 0, "already_there": 0}, "aliases": {"added": 0, "already_there": 0, "conflicting": 0}}
     warn = report["warnings"].append
     if ws.alias_problem and data.get("aliases"):
@@ -288,6 +297,10 @@ def _run_import(conn: sqlite3.Connection, ws: Workspace, data: dict, mode: str, 
     now = int(time.time())
     conn.execute("BEGIN")
     try:
+        # 0. the status and platform names/colors the file brings (the games below may use them)
+        _import_definitions(conn, data, mode, report)
+        allowed_statuses = store.status_keys(conn)
+
         # 1. manual games (dedupe by store+id, then by store+title: the same rule as adding one by hand)
         have_id = {(e["platform"], manual.entry_id(e)) for e in ws.manual}
         have_title = {(e["platform"], e["title"].lower()) for e in ws.manual}
@@ -392,7 +405,7 @@ def _run_import(conn: sqlite3.Connection, ws: Workspace, data: dict, mode: str, 
             if key in seen:  # the same game twice in the file: the second sees what the first wrote
                 meta = store.load_meta(conn)
             seen.add(key)
-            changed = _apply_group(conn, meta, key, title, raw, mode, report)
+            changed = _apply_group(conn, meta, key, title, raw, mode, report, allowed_statuses)
             report["groups"]["touched"] += 1 if changed else 0
         if writing:
             ws.write()
@@ -403,7 +416,52 @@ def _run_import(conn: sqlite3.Connection, ws: Workspace, data: dict, mode: str, 
     return report
 
 
-def _apply_group(conn, meta, key: str, title: str, raw: dict, mode: str, report: dict) -> bool:
+def _import_definitions(conn, data: dict, mode: str, report: dict) -> None:
+    """Add the file's statuses and platforms that this computer lacks. Names that exist here are kept
+    (unless the mode is overwrite). Everything is written inside the import's own transaction."""
+    counts = report["definitions"]
+    for table, field, builtin, label_of in (("status_defs", "status_defs", store.BUILTIN_STATUS_LABELS, store.status_catalog),
+                                            ("platform_defs", "platform_defs", store.BUILTIN_PLATFORM_LABELS, store.platform_catalog)):
+        for raw in data.get(field, []):
+            try:
+                if not isinstance(raw, dict) or not isinstance(raw.get("key"), str):
+                    raise ValueError
+                key = raw["key"] if table == "status_defs" else store.platform_key(raw["key"])
+                if table == "status_defs" and (not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,29}", key) or key in store.RESERVED_STATUS_KEYS):
+                    raise ValueError
+                if not key:
+                    raise ValueError
+                label, color = store.clean_label(raw.get("label")), store.clean_color(raw.get("color"))
+            except (TypeError, ValueError):
+                counts["invalid"] += 1
+                continue
+            existing = {item["key"]: item for item in label_of(conn)}
+            here = store._defs(conn, table)
+            if key in here and mode != "overwrite":
+                counts["already_there"] += 1
+                continue
+            if any(item["label"].lower() == label.lower() and item["key"] != key for item in existing.values()):
+                counts["invalid"] += 1
+                report["warnings"].append(f"'{label}' já existe aqui com outra identidade; a definição do arquivo foi ignorada.")
+                continue
+            if key in here and here[key] == (label, color):
+                counts["already_there"] += 1
+                continue
+            if key not in builtin and key not in here:
+                custom = len(here) - sum(1 for k in here if k in builtin)
+                if custom >= (store.MAX_CUSTOM_STATUSES if table == "status_defs" else store.MAX_PLATFORM_DEFS):
+                    counts["invalid"] += 1
+                    continue
+                color = color or store.DEFAULT_COLOR
+            if key in builtin and label == builtin[key] and color is None:
+                counts["already_there"] += 1
+                continue
+            conn.execute(f"INSERT INTO {table} (key, label, color) VALUES (?, ?, ?) "
+                         "ON CONFLICT(key) DO UPDATE SET label = excluded.label, color = excluded.color", (key, label, color))
+            counts["updated" if key in here else "added"] += 1
+
+
+def _apply_group(conn, meta, key: str, title: str, raw: dict, mode: str, report: dict, allowed_statuses=store.STATUSES) -> bool:
     fields, any_change = report["fields"], False
 
     def decide(name, outcome, local_value, incoming_value, new_value):
@@ -433,7 +491,7 @@ def _apply_group(conn, meta, key: str, title: str, raw: dict, mode: str, report:
             return None
 
     # statuses and tags: sets
-    for name, check, local_map, table, column in (("statuses", check_statuses, meta.status, "game_status", "status"),
+    for name, check, local_map, table, column in (("statuses", lambda v: check_statuses(v, allowed_statuses), meta.status, "game_status", "status"),
                                                   ("tags", check_tags, meta.tags, "tags", "tag")):
         if name not in raw:
             continue
@@ -441,7 +499,7 @@ def _apply_group(conn, meta, key: str, title: str, raw: dict, mode: str, report:
         if not incoming:
             continue
         local_value = list(local_map.get(key, []))
-        merged = (lambda v: [s for s in store.STATUSES if s in v]) if name == "statuses" else (lambda v: check_tags(v))
+        merged = (lambda v: [s for s in allowed_statuses if s in v]) if name == "statuses" else (lambda v: check_tags(v))
         outcome, new = _multi(local_value, incoming, mode, merged)
         if decide(name, outcome, local_value, incoming, new) and new != local_value:
             conn.execute(f"DELETE FROM {table} WHERE key = ?", (key,))
@@ -462,6 +520,18 @@ def _apply_group(conn, meta, key: str, title: str, raw: dict, mode: str, report:
         outcome, new = _single(local_map.get(key), incoming, mode)
         if decide(name, outcome, local_map.get(key), incoming, new) and new != local_map.get(key):
             conn.execute(f"INSERT OR REPLACE INTO {table} (key, {column}) VALUES (?, ?)", (key, new))
+
+    # what HowLongToBeat said: one block, compared without the date of the lookup
+    if "hltb" in raw:
+        incoming = clean("hltb", store.clean_hltb, raw["hltb"])
+        if incoming:
+            local = meta.hltb.get(key)
+            without_date = lambda r: None if r is None else {k: v for k, v in r.items() if k != "checked"}
+            outcome, _ = _single(without_date(local), without_date(incoming), mode)
+            name_of = lambda r: None if r is None else r["name"]
+            if decide("hltb", outcome, name_of(local), name_of(incoming), incoming):
+                conn.execute("INSERT OR REPLACE INTO howlongtobeat (key, hltb_id, name, main_minutes, extra_minutes, full_minutes, checked) "
+                             "VALUES (:key, :hltb_id, :name, :main_minutes, :extra_minutes, :full_minutes, :checked)", {"key": key, **incoming})
 
     # dates: each end on its own, then the pair must still make sense
     local_start, local_end = meta.dates.get(key, (None, None))
